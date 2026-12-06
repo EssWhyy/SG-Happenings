@@ -181,14 +181,15 @@ app.post('/api/listings', async (req: Request, res: Response) => {
       title: body.title || "No Title Provided",
       emoji: body.emoji || "📍",
       description: body.description ?? "",
-      contact: body.contact || "No Contact Provided",
       authorId: body.authorId || "usr_anonymous",
       image: body.image ?? "",
       latitude: body.latitude || 0,   
       longitude: body.longitude || 0,
       district: body.district || "",
       createdAt: new Date().toISOString(),
-      expiryDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+      expiryDate: body.expiryDate && !isNaN(Date.parse(body.expiryDate))
+        ? new Date(body.expiryDate).toISOString()
+        : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
     };
 
     const savedListing = await Db.saveListing(newListing);

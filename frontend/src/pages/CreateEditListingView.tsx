@@ -19,6 +19,7 @@ import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import SendIcon from '@mui/icons-material/Send';
 import type { CreateEditListingResponse, Listing } from '../../../shared/apiContract';
 import { useAuth } from 'react-oidc-context';
+import EmojiPickerField from '../components/EmojiPickerField';
 
 interface CreateEditListingViewProps {
   backendUrl: string;
@@ -33,7 +34,14 @@ interface CreateEditListingViewProps {
   onOpenLogin?: () => void;
 }
 
-const EMOJI_REGEX = /^(\p{Extended_Pictographic}|\p{Emoji_Presentation})*$/u;
+// Formats a Date as "YYYY-MM-DDTHH:mm" in local time, as required by <input type="datetime-local">
+const toLocalInputValue = (d: Date) => {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+// Default: one week from now
+const defaultDateTime = () => toLocalInputValue(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
 
 export default function CreateEditListingView({
   backendUrl,
@@ -50,7 +58,7 @@ export default function CreateEditListingView({
   const [editingListingId, setEditingListingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [type, setType] = useState('Sale');
-  const [contact, setContact] = useState('');
+  const [eventDateTime, setEventDateTime] = useState(defaultDateTime);
   const [district, setDistrict] = useState('Central');
   const [description, setDescription] = useState('');
   const [emoji, setEmoji] = useState('📍');
@@ -67,7 +75,7 @@ export default function CreateEditListingView({
     setTitle('');
     setType('Sale');
     setEmoji('📍');
-    setContact('');
+    setEventDateTime(defaultDateTime());
     setDistrict('Central');
     setDescription('');
     setSelectedFile(null);
@@ -82,7 +90,9 @@ export default function CreateEditListingView({
       setTitle(selectedListing.title);
       setType(selectedListing.type);
       setEmoji(selectedListing.emoji || '📍');
-      setContact(selectedListing.contact || '');
+      setEventDateTime(
+        selectedListing.expiryDate ? toLocalInputValue(new Date(selectedListing.expiryDate)) : defaultDateTime()
+      );
       setDistrict(selectedListing.district || 'Central');
       setDescription(selectedListing.description || '');
       setExistingImageUrl(selectedListing.image || '');
@@ -96,11 +106,6 @@ export default function CreateEditListingView({
   const handleCancelOrClose = () => {
     clearForm();
     if (onClose) onClose();
-  };
-
-  const handleEmojiChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    if (value === '' || EMOJI_REGEX.test(value)) setEmoji(value);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -152,10 +157,16 @@ export default function CreateEditListingView({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title || !contact) {
-      setErrorMessage('Please fill out both Title and Contact fields.');
+    if (!title || !eventDateTime) {
+      setErrorMessage('Please fill out both Title and Date & Time fields.');
       return;
     }
+    const parsedDate = new Date(eventDateTime);
+    if (isNaN(parsedDate.getTime())) {
+      setErrorMessage('Please enter a valid Date & Time.');
+      return;
+    }
+    const expiryDate = parsedDate.toISOString();
     if (!editingListingId && !pendingCoords) {
       setErrorMessage('Please select a location on the map before creating a listing.');
       return;
@@ -176,9 +187,11 @@ export default function CreateEditListingView({
 
       if (editingListingId) {
         const payload = {
-          title, type, contact, district, description,
+          title, type, district, description,
           authorId: cognitoUserId, latitude, longitude, image: imageUrl,
           emoji: emoji || '📍',
+          createdAt: currentListing?.createdAt,
+          expiryDate,
         };
 
         const response = await fetch(`${backendUrl}/api/listings/${editingListingId}`, {
@@ -197,8 +210,9 @@ export default function CreateEditListingView({
         }
       } else {
         const payload = {
-          title, type, emoji: emoji || '📍', contact, district,
+          title, type, emoji: emoji || '📍', district,
           description, authorId: cognitoUserId, latitude, longitude, image: imageUrl,
+          expiryDate,
         };
 
         const response = await fetch(`${backendUrl}/api/listings`, {
@@ -401,20 +415,7 @@ export default function CreateEditListingView({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
-          <TextField
-            label="Icon"
-            size="small"
-            sx={{ width: 85 }}
-            slotProps={{
-              htmlInput: {
-                maxLength: 2,
-                style: { textAlign: 'center', fontSize: '1.2rem' },
-              },
-            }}
-            placeholder="📍"
-            value={emoji}
-            onChange={handleEmojiChange}
-          />
+          <EmojiPickerField value={emoji} onChange={setEmoji} />
         </Stack>
 
         {/* Type & District Row */}
@@ -427,9 +428,9 @@ export default function CreateEditListingView({
               label="Type"
               onChange={(e) => setType(e.target.value)}
             >
-              <MenuItem value="Sale">Sale</MenuItem>
+              <MenuItem value="Hangout">Hangout</MenuItem>
               <MenuItem value="Event">Event</MenuItem>
-              <MenuItem value="Wanted">Wanted</MenuItem>
+              <MenuItem value="Cause">Cause</MenuItem>
             </Select>
           </FormControl>
 
@@ -448,15 +449,16 @@ export default function CreateEditListingView({
           </FormControl>
         </Stack>
 
-        {/* Contact Routing */}
+        {/* Date & Time */}
         <TextField
-          label="Contact Routing Info"
+          label="Date & Time"
+          type="datetime-local"
           required
           fullWidth
           size="small"
-          placeholder="e.g., @telegram_user / phone"
-          value={contact}
-          onChange={(e) => setContact(e.target.value)}
+          value={eventDateTime}
+          onChange={(e) => setEventDateTime(e.target.value)}
+          slotProps={{ inputLabel: { shrink: true } }}
         />
 
         {/* Description */}

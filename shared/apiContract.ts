@@ -41,10 +41,10 @@ export interface CreateListingRequest {
   description?: string;
   authorId: string; 
   image?: string;
-  contact: string;
   latitude: number;
   longitude: number;
   district: string;
+  expiryDate: string; //ISO DateTime String
 }
 
 // ==========================================
