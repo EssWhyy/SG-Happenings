@@ -57,7 +57,15 @@ export const MapNodeTooltip: React.FC<MapNodeProps> = ({
   const formattedExpiry = new Date(listing.expiryDate).toLocaleDateString();
 
   return (
-    <div style={{ padding: '4px', minWidth: '180px', fontFamily: 'sans-serif' }}>
+    <div style={{
+        backgroundColor: '#ffffff',
+        padding: '8px',
+        borderRadius: '8px',
+        minWidth: '180px',
+        fontFamily: 'sans-serif',
+        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)',
+        border: '1px solid #e5e7eb',
+      }}>
       <div
         style={{
           height: '70px',

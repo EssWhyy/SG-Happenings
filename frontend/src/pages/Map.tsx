@@ -8,7 +8,7 @@ import SportsBasketballIcon from '@mui/icons-material/SportsBasketball';
 import PersonIcon from '@mui/icons-material/Person';
 
 import MapControls from '../components/MapControls';
-import type { OverlayConfig }  from '../components/MapControls';
+import type { OverlayConfig } from '../components/MapControls';
 import { MrtOverlay } from '../components/overlays/MrtOverlay';
 import { MapNodeIcon, MapNodeTooltip } from '../components/MapNode';
 import type { Listing } from '../../../shared/apiContract';
@@ -40,7 +40,13 @@ const MAP_CONTAINER_STYLE = {
 
 const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
 
-export const OneMapSingapore: React.FC<OneMapSingaporeProps> = ({ listings, pendingCoords, currentUserId, onNodeAdded, onNodeClick }) => {
+export const OneMapSingapore: React.FC<OneMapSingaporeProps> = ({
+  listings,
+  pendingCoords,
+  currentUserId,
+  onNodeAdded,
+  onNodeClick,
+}) => {
   const { isLoaded, loadError } = useJsApiLoader({
     id: 'google-map-script',
     googleMapsApiKey: GOOGLE_MAPS_API_KEY,
@@ -57,6 +63,22 @@ export const OneMapSingapore: React.FC<OneMapSingaporeProps> = ({ listings, pend
     parks: false,
     myNodesOnly: false,
   });
+
+  const nodeOffset = useCallback(
+    (width: number, height: number) => ({
+      x: -(width / 2),
+      y: -(height / 2),
+    }),
+    []
+  );
+
+  const tooltipOffset = useCallback(
+    (width: number, height: number) => ({
+      x: -(width / 2),
+      y: -height - 20,
+    }),
+    []
+  );
 
   const toggleAddEventMode = () => {
     console.log('[Map] Toggling add event mode:', !addEventMode);
@@ -98,7 +120,6 @@ export const OneMapSingapore: React.FC<OneMapSingaporeProps> = ({ listings, pend
     { id: 'parks', name: 'Parks & Reserves', icon: <LocalParkIcon />, active: activeOverlays.parks },
   ];
 
-  // Filter listings based on current user ID
   const visibleListings = listings.filter((listing) => {
     if (activeOverlays.myNodesOnly) {
       if (!currentUserId) return false;
@@ -162,40 +183,52 @@ export const OneMapSingapore: React.FC<OneMapSingaporeProps> = ({ listings, pend
           {/* Render Filtered Saved Listings */}
           {visibleListings.map((listing) => {
             const isOwner = Boolean(currentUserId && listing.authorId === currentUserId);
+            const isHovered = hoveredListingId === listing.id;
 
             return (
               <React.Fragment key={listing.id}>
                 <OverlayView
                   position={{ lat: listing.latitude, lng: listing.longitude }}
                   mapPaneName={OverlayView.OVERLAY_MOUSE_TARGET}
-                  getPixelPositionOffset={(width, height) => ({
-                    x: -(width / 2),
-                    y: -(height / 2),
-                  })}
+                  getPixelPositionOffset={nodeOffset}
                 >
                   <div
-                    style={{ cursor: 'pointer', fontSize: '24px' }}
+                    style={{
+                      width: '40px',
+                      height: '40px',
+                      borderRadius: '50%',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      zIndex: isHovered ? 2 : 1,
+                    }}
                     onClick={(e) => {
                       e.stopPropagation();
                       onNodeClick(listing.id);
                     }}
                     onMouseEnter={() => setHoveredListingId(listing.id)}
-                    onMouseLeave={() => setHoveredListingId(null)}
+                    onMouseLeave={() =>
+                      setHoveredListingId((prev) => (prev === listing.id ? null : prev))
+                    }
                   >
-                    <MapNodeIcon emoji={listing.emoji || "📍"} type={listing.type} isOwner={isOwner}/>
+                    <MapNodeIcon
+                      emoji={listing.emoji || '📍'}
+                      type={listing.type}
+                      isOwner={isOwner}
+                    />
                   </div>
                 </OverlayView>
 
-                {hoveredListingId === listing.id && (
+                {isHovered && (
                   <OverlayView
                     position={{ lat: listing.latitude, lng: listing.longitude }}
                     mapPaneName={OverlayView.FLOAT_PANE}
-                    getPixelPositionOffset={(width, height) => ({
-                      x: -(width / 2),
-                      y: -height - 20,
-                    })}
+                    getPixelPositionOffset={tooltipOffset}
                   >
-                    <MapNodeTooltip listing={listing} authorName="Local User" />
+                    <div style={{ pointerEvents: 'none' }}>
+                      <MapNodeTooltip listing={listing} authorName="Local User" />
+                    </div>
                   </OverlayView>
                 )}
               </React.Fragment>
@@ -207,13 +240,10 @@ export const OneMapSingapore: React.FC<OneMapSingaporeProps> = ({ listings, pend
             <OverlayView
               position={{ lat: pendingCoords.lat, lng: pendingCoords.lng }}
               mapPaneName={OverlayView.OVERLAY_MOUSE_TARGET}
-              getPixelPositionOffset={(width, height) => ({
-                x: -(width / 2),
-                y: -(height / 2),
-              })}
+              getPixelPositionOffset={nodeOffset}
             >
-              <div style={{ cursor: 'pointer', opacity: 0.8 }}>
-                <MapNodeIcon emoji="📍" type="Default"/>
+              <div style={{ width: '40px', height: '40px', borderRadius: '50%', cursor: 'pointer', opacity: 0.8 }}>
+                <MapNodeIcon emoji="📍" type="Default" />
               </div>
             </OverlayView>
           )}
