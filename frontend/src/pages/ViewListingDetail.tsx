@@ -9,6 +9,7 @@ import {
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import EditIcon from '@mui/icons-material/Edit';
+import DeleteIcon from '@mui/icons-material/Delete';
 import PersonOutlineIcon from '@mui/icons-material/Person';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
@@ -27,6 +28,7 @@ interface ViewListingDetailProps {
   onChat?: (listing: Listing) => void;
   onBookmark?: (listing: Listing) => void;
   onReport?: (listing: Listing) => void;
+  onDelete?: (listing: Listing) => void;
 }
 
 export default function ViewListingDetail({
@@ -37,10 +39,11 @@ export default function ViewListingDetail({
   onChat,
   onBookmark,
   onReport,
+  onDelete,
 }: ViewListingDetailProps) {
   if (!selectedListing) {
     return (
-      <Box sx={{ p: 3, textAlign: 'center' }}>
+      <Box sx={{ p: 3, textAlign: 'center', boxSizing: 'border-box' }}>
         <Typography color="text.secondary">No listing selected.</Typography>
       </Box>
     );
@@ -56,7 +59,9 @@ export default function ViewListingDetail({
     <Box
       sx={{
         width: '100%',
-        maxWidth: 480,
+        maxWidth: '100%',
+        minWidth: 0,
+        boxSizing: 'border-box',
         mx: 'auto',
         p: 2,
         display: 'flex',
@@ -69,22 +74,50 @@ export default function ViewListingDetail({
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
+          gap: 1,
+          minWidth: 0,
         }}
       >
-        <IconButton onClick={onClose} aria-label="close" size="small">
+        <IconButton
+          onClick={onClose}
+          aria-label="close"
+          size="small"
+          sx={{ flexShrink: 0 }}
+        >
           <CloseIcon />
         </IconButton>
 
         {isAuthor && (
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<EditIcon />}
-            onClick={() => onEditListing && onEditListing(selectedListing)}
-            sx={{ textTransform: 'none' }}
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              justifyContent: 'flex-end',
+              gap: 0.75,
+              minWidth: 0,
+              flexShrink: 0,
+            }}
           >
-            Edit
-          </Button>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<EditIcon />}
+              onClick={() => onEditListing && onEditListing(selectedListing)}
+              sx={{ textTransform: 'none', minWidth: 'auto', whiteSpace: 'nowrap' }}
+            >
+              Edit
+            </Button>
+            <IconButton
+              onClick={() => onDelete && onDelete(selectedListing)}
+              aria-label="delete listing"
+              size="small"
+              color="error"
+              sx={{ flexShrink: 0 }}
+            >
+              <DeleteIcon />
+            </IconButton>
+          </Box>
         )}
       </Box>
 
@@ -125,7 +158,11 @@ export default function ViewListingDetail({
         )}
       </Box>
 
-      <Typography variant="h6" component="h2" sx={{ fontWeight: 600 }}>
+      <Typography
+        variant="h6"
+        component="h2"
+        sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}
+      >
         ({selectedListing.type}) {selectedListing.title}
       </Typography>
 
@@ -133,20 +170,38 @@ export default function ViewListingDetail({
         sx={{
           display: 'flex',
           flexDirection: 'row',
-          gap: 3,
+          flexWrap: 'wrap',
+          gap: 2,
           alignItems: 'center',
           color: 'text.secondary',
+          minWidth: 0,
         }}
       >
-        <Box sx={{ display: 'flex', flexDirection: 'row', gap: 0.5, alignItems: 'center' }}>
-          <PersonOutlineIcon fontSize="small" />
-          <Typography variant="body2">
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: 'row',
+            gap: 0.5,
+            alignItems: 'center',
+            minWidth: 0,
+          }}
+        >
+          <PersonOutlineIcon fontSize="small" sx={{ flexShrink: 0 }} />
+          <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
             {selectedListing.contact || selectedListing.authorId}
           </Typography>
         </Box>
 
-        <Box sx={{ display: 'flex', flexDirection: 'row', gap: 0.5, alignItems: 'center' }}>
-          <CalendarTodayIcon fontSize="small" />
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: 'row',
+            gap: 0.5,
+            alignItems: 'center',
+            flexShrink: 0,
+          }}
+        >
+          <CalendarTodayIcon fontSize="small" sx={{ flexShrink: 0 }} />
           <Typography variant="body2">
             {selectedListing.expiryDate
               ? new Date(selectedListing.expiryDate).toLocaleDateString()
@@ -162,10 +217,13 @@ export default function ViewListingDetail({
           gap: 0.5,
           alignItems: 'center',
           color: 'text.secondary',
+          minWidth: 0,
         }}
       >
-        <LocationOnOutlinedIcon fontSize="small" />
-        <Typography variant="body2">{coordinatesText}</Typography>
+        <LocationOnOutlinedIcon fontSize="small" sx={{ flexShrink: 0 }} />
+        <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+          {coordinatesText}
+        </Typography>
       </Box>
 
       <Box sx={{ display: 'flex', flexDirection: 'row', gap: 2, mt: 0.5 }}>
@@ -198,12 +256,16 @@ export default function ViewListingDetail({
           minHeight: 180,
           borderRadius: 2,
           backgroundColor: 'background.paper',
+          boxSizing: 'border-box',
         }}
       >
         <Typography variant="subtitle2" color="text.secondary" gutterBottom>
           Description
         </Typography>
-        <Typography variant="body1" sx={{ whiteSpace: 'pre-wrap' }}>
+        <Typography
+          variant="body1"
+          sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+        >
           {selectedListing.description || 'No description provided.'}
         </Typography>
       </Paper>

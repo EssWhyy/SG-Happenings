@@ -445,6 +445,7 @@ export default function CreateEditListingView({
               <MenuItem value="Central">Central</MenuItem>
               <MenuItem value="East">East</MenuItem>
               <MenuItem value="North">North</MenuItem>
+              <MenuItem value="West">West</MenuItem>
             </Select>
           </FormControl>
         </Stack>
@@ -465,10 +466,10 @@ export default function CreateEditListingView({
         <TextField
           label="Description"
           multiline
-          rows={4}
+          rows={15}
           fullWidth
           size="small"
-          placeholder="Add details about this listing..."
+          placeholder="Talk about your event or hangout! Give a clear overview and include details if needed!"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
         />

@@ -252,6 +252,12 @@ app.delete('/api/listings/:listingId', async (req: Request, res: Response) => {
 
     if (!authorId) return res.status(400).json({ error: "authorId is required to delete" });
 
+    const existing = await Db.getListingById(listingId);
+    if (!existing) return res.status(404).json({ success: false, error: "Listing not found" });
+    if (existing.authorId !== authorId) {
+      return res.status(403).json({ success: false, error: "Only the author can delete this listing" });
+    }
+
     await Db.deleteListing(listingId, authorId);
     res.json({ success: true, id: req.params.listingId });
   } catch (error) {

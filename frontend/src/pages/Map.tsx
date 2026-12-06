@@ -72,13 +72,7 @@ export const OneMapSingapore: React.FC<OneMapSingaporeProps> = ({
     []
   );
 
-  const tooltipOffset = useCallback(
-    (width: number, height: number) => ({
-      x: -(width / 2),
-      y: -height - 20,
-    }),
-    []
-  );
+  const tooltipOffset = useCallback(() => ({ x: 0, y: 0 }), []);
 
   const toggleAddEventMode = () => {
     console.log('[Map] Toggling add event mode:', !addEventMode);
@@ -226,8 +220,18 @@ export const OneMapSingapore: React.FC<OneMapSingaporeProps> = ({
                     mapPaneName={OverlayView.FLOAT_PANE}
                     getPixelPositionOffset={tooltipOffset}
                   >
-                    <div style={{ pointerEvents: 'none' }}>
-                      <MapNodeTooltip listing={listing} authorName="Local User" />
+                    <div style={{ position: 'relative', width: 0, height: 0, pointerEvents: 'none' }}>
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          bottom: 28,
+                          transform: 'translateX(-50%)',
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        <MapNodeTooltip listing={listing} authorName="Local User" />
+                      </div>
                     </div>
                   </OverlayView>
                 )}

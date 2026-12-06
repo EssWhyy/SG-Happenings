@@ -225,7 +225,7 @@ function MainLayout() {
 
               <div style={{ display: 'flex', flex: 1, position: 'relative', overflow: 'hidden' }}>
                 
-                <div style={{ flex: 1, height: '100%', position: 'relative' }}>
+                <div style={{ flex: 1, minWidth: 0, height: '100%', position: 'relative' }}>
                   <OneMapSingapore 
                     listings={listings}
                     currentUserId={currentUserId}
@@ -238,6 +238,9 @@ function MainLayout() {
                 {isSidebarOpen && (
                   <div style={{
                     width: isMobile ? '100%' : '450px',
+                    flexShrink: 0,
+                    boxSizing: 'border-box',
+                    overflowX: 'hidden',
                     height: '100%',
                     backgroundColor: '#242424',
                     boxShadow: '-4px 0 15px rgba(0,0,0,0.5)',

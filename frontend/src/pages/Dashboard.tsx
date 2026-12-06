@@ -66,6 +66,25 @@ export default function Dashboard({
     }
   };
 
+  const handleDeleteListing = async (listing: Listing) => {
+    if (listing.authorId !== cognitoUserId) return;
+    if (!confirm('Are you sure you want to delete this listing? This cannot be undone.')) return;
+    try {
+      const response = await fetch(`${backendUrl}/api/listings/${listing.id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ authorId: cognitoUserId }),
+      });
+      if (!response.ok) throw new Error('Delete request rejected.');
+      // Removing it from shared state also removes its node from the map
+      setListings(prev => prev.filter(item => item.id !== listing.id));
+      if (onClose) onClose();
+    } catch (err) {
+      console.error('[Dashboard] Delete listing error:', err);
+      alert('Failed to delete listing.');
+    }
+  };
+
   const handleSelectChatFromDirectory = (recipientId: string) => {
     setSelectedChatRecipientId(recipientId);
     if (setView) setView('chat');
@@ -116,6 +135,7 @@ export default function Dashboard({
           onEditListing={onEditListing}
           onClose={onClose}
           onChat={handleChat}
+          onDelete={handleDeleteListing}
         />
       )}
 
