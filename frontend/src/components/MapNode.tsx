@@ -54,33 +54,54 @@ export const MapNodeTooltip: React.FC<MapNodeProps> = ({
   listing,
   authorName,
 }) => {
+  const [imgError, setImgError] = React.useState(false);
   const formattedExpiry = new Date(listing.expiryDate).toLocaleDateString();
+  const hasImage = Boolean(listing.image) && !imgError;
 
   return (
-    <div style={{
+    <div
+      style={{
         backgroundColor: '#ffffff',
         padding: '8px',
         borderRadius: '8px',
         minWidth: '180px',
+        maxWidth: '220px',
         fontFamily: 'sans-serif',
         boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)',
         border: '1px solid #e5e7eb',
-      }}>
-      <div
-        style={{
-          height: '70px',
-          background: '#eee',
-          borderRadius: '6px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: '#666',
-          fontSize: '12px',
-          marginBottom: '8px',
-        }}
-      >
-        No Thumbnail
-      </div>
+      }}
+    >
+      {hasImage ? (
+        <img
+          src={listing.image}
+          alt={listing.title}
+          onError={() => setImgError(true)}
+          style={{
+            width: '100%',
+            height: '70px',
+            objectFit: 'cover',
+            borderRadius: '6px',
+            display: 'block',
+            marginBottom: '8px',
+          }}
+        />
+      ) : (
+        <div
+          style={{
+            height: '70px',
+            background: '#eee',
+            borderRadius: '6px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: '#666',
+            fontSize: '12px',
+            marginBottom: '8px',
+          }}
+        >
+          No Thumbnail
+        </div>
+      )}
       <h4 style={{ margin: '0 0 4px 0', fontSize: '14px', color: '#333' }}>
         {listing.title}
       </h4>
