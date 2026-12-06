@@ -23,6 +23,7 @@ import type { Listing } from '../../../shared/apiContract';
 interface ViewListingDetailProps {
   selectedListing?: Listing | null;
   cognitoUserId: string;
+  authorName?: string;
   onEditListing?: (listing: Listing) => void;
   onClose?: () => void;
   onChat?: (listing: Listing) => void;
@@ -34,6 +35,7 @@ interface ViewListingDetailProps {
 export default function ViewListingDetail({
   selectedListing,
   cognitoUserId,
+  authorName,
   onEditListing,
   onClose,
   onChat,
@@ -50,10 +52,8 @@ export default function ViewListingDetail({
   }
 
   const isAuthor = selectedListing.authorId === cognitoUserId;
-  const coordinatesText =
-    selectedListing.latitude !== undefined && selectedListing.longitude !== undefined
-      ? `(${selectedListing.latitude}, ${selectedListing.longitude})`
-      : selectedListing.district || 'Location unavailable';
+  const displayUserName = authorName?.trim() || selectedListing.authorId;
+  const districtText = selectedListing.district?.trim() || 'District unavailable';
 
   return (
     <Box
@@ -188,7 +188,7 @@ export default function ViewListingDetail({
         >
           <PersonOutlineIcon fontSize="small" sx={{ flexShrink: 0 }} />
           <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-            {selectedListing.contact || selectedListing.authorId}
+            {displayUserName}
           </Typography>
         </Box>
 
@@ -222,7 +222,7 @@ export default function ViewListingDetail({
       >
         <LocationOnOutlinedIcon fontSize="small" sx={{ flexShrink: 0 }} />
         <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-          {coordinatesText}
+          {districtText}
         </Typography>
       </Box>
 
@@ -253,7 +253,7 @@ export default function ViewListingDetail({
         variant="outlined"
         sx={{
           p: 2,
-          minHeight: 180,
+          minHeight: 480,
           borderRadius: 2,
           backgroundColor: 'background.paper',
           boxSizing: 'border-box',

@@ -20,6 +20,7 @@ import SendIcon from '@mui/icons-material/Send';
 import type { CreateEditListingResponse, Listing } from '../../../shared/apiContract';
 import { useAuth } from 'react-oidc-context';
 import EmojiPickerField from '../components/EmojiPickerField';
+import { getNearestDistrict } from '../utils/nearestDistrict';
 
 interface CreateEditListingViewProps {
   backendUrl: string;
@@ -59,7 +60,7 @@ export default function CreateEditListingView({
   const [title, setTitle] = useState('');
   const [type, setType] = useState('Sale');
   const [eventDateTime, setEventDateTime] = useState(defaultDateTime);
-  const [district, setDistrict] = useState('Central');
+  const [district, setDistrict] = useState('');
   const [description, setDescription] = useState('');
   const [emoji, setEmoji] = useState('📍');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -76,7 +77,6 @@ export default function CreateEditListingView({
     setType('Sale');
     setEmoji('📍');
     setEventDateTime(defaultDateTime());
-    setDistrict('Central');
     setDescription('');
     setSelectedFile(null);
     setImagePreview(null);
@@ -93,7 +93,6 @@ export default function CreateEditListingView({
       setEventDateTime(
         selectedListing.expiryDate ? toLocalInputValue(new Date(selectedListing.expiryDate)) : defaultDateTime()
       );
-      setDistrict(selectedListing.district || 'Central');
       setDescription(selectedListing.description || '');
       setExistingImageUrl(selectedListing.image || '');
       setImagePreview(selectedListing.image || null);
@@ -102,6 +101,29 @@ export default function CreateEditListingView({
       clearForm();
     }
   }, [selectedListing]);
+
+  // Coordinates the listing will be saved with: a newly picked map point, else the edited listing's own
+  const listingCoords = pendingCoords
+    ? { lat: pendingCoords.lat, lng: pendingCoords.lng }
+    : selectedListing
+      ? { lat: selectedListing.latitude, lng: selectedListing.longitude }
+      : null;
+  const coordLat = listingCoords?.lat;
+  const coordLng = listingCoords?.lng;
+
+  // Auto-detect the nearest district whenever the coordinates change
+  useEffect(() => {
+    if (coordLat === undefined || coordLng === undefined) {
+      setDistrict('');
+      return;
+    }
+    let cancelled = false;
+    setDistrict('');
+    getNearestDistrict(coordLat, coordLng)
+      .then((name) => { if (!cancelled) setDistrict(name); })
+      .catch((err) => console.error('[CreateEditListing] District lookup failed:', err));
+    return () => { cancelled = true; };
+  }, [coordLat, coordLng]);
 
   const handleCancelOrClose = () => {
     clearForm();
@@ -180,6 +202,9 @@ export default function CreateEditListingView({
     const longitude = pendingCoords ? pendingCoords.lng : (currentListing?.longitude ?? 103.8198);
 
     try {
+      // Use the already-detected district, or resolve it now if detection hasn't finished yet
+      const resolvedDistrict = district || (await getNearestDistrict(latitude, longitude));
+
       if (setStatusMessage) setStatusMessage('Deploying image to S3/CloudFront...');
 
       let imageUrl = existingImageUrl;
@@ -187,7 +212,7 @@ export default function CreateEditListingView({
 
       if (editingListingId) {
         const payload = {
-          title, type, district, description,
+          title, type, district: resolvedDistrict, description,
           authorId: cognitoUserId, latitude, longitude, image: imageUrl,
           emoji: emoji || '📍',
           createdAt: currentListing?.createdAt,
@@ -210,7 +235,7 @@ export default function CreateEditListingView({
         }
       } else {
         const payload = {
-          title, type, emoji: emoji || '📍', district,
+          title, type, emoji: emoji || '📍', district: resolvedDistrict,
           description, authorId: cognitoUserId, latitude, longitude, image: imageUrl,
           expiryDate,
         };
@@ -434,20 +459,13 @@ export default function CreateEditListingView({
             </Select>
           </FormControl>
 
-          <FormControl fullWidth size="small">
-            <InputLabel id="district-select-label">District GRC</InputLabel>
-            <Select
-              labelId="district-select-label"
-              value={district}
-              label="District GRC"
-              onChange={(e) => setDistrict(e.target.value)}
-            >
-              <MenuItem value="Central">Central</MenuItem>
-              <MenuItem value="East">East</MenuItem>
-              <MenuItem value="North">North</MenuItem>
-              <MenuItem value="West">West</MenuItem>
-            </Select>
-          </FormControl>
+          <TextField
+            label="District"
+            fullWidth
+            size="small"
+            value={district || (listingCoords ? 'Detecting...' : 'Select a location on the map')}
+            slotProps={{ input: { readOnly: true } }}
+          />
         </Stack>
 
         {/* Date & Time */}
@@ -466,7 +484,7 @@ export default function CreateEditListingView({
         <TextField
           label="Description"
           multiline
-          rows={15}
+          rows={25}
           fullWidth
           size="small"
           placeholder="Talk about your event or hangout! Give a clear overview and include details if needed!"
