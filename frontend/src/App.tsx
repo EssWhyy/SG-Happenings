@@ -75,8 +75,6 @@ function MainLayout() {
     ? (auth.user?.profile?.sub || (auth.user?.profile as any)?.user_id || auth.user?.profile?.email) 
     : undefined;
 
-  console.log('[Auth Debug] Authenticated:', auth.isAuthenticated, '| User ID:', currentUserId);
-
   const backendUrl = import.meta.env.VITE_API_URL;
 
   const [isMobile, setIsMobile] = useState<boolean>(false);

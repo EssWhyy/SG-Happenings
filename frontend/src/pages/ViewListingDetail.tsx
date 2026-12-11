@@ -52,7 +52,7 @@ export default function ViewListingDetail({
   }
 
   const isAuthor = selectedListing.authorId === cognitoUserId;
-  const displayUserName = authorName?.trim() || selectedListing.authorId;
+  const displayUserName = authorName?.trim() || selectedListing.authorName?.trim() || 'Unknown user';
   const districtText = selectedListing.district?.trim() || 'District unavailable';
 
   return (

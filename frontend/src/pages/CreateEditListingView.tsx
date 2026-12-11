@@ -244,6 +244,10 @@ export default function CreateEditListingView({
 
     try {
       // Use the already-detected district, or resolve it now if detection hasn't finished yet
+      // Display name from the SSO profile (e.g. Google); keep the stored name when editing if the profile has none
+      const profile = auth.user?.profile;
+      const authorName = (profile?.name || profile?.given_name || profile?.email || currentListing?.authorName || '').trim() || undefined;
+
       const resolvedDistrict = district || (await getNearestDistrict(latitude, longitude));
 
       if (setStatusMessage) setStatusMessage('Deploying image to S3/CloudFront...');
@@ -254,7 +258,7 @@ export default function CreateEditListingView({
       if (editingListingId) {
         const payload = {
           title, type, district: resolvedDistrict, description,
-          authorId: cognitoUserId, latitude, longitude, image: imageUrl,
+          authorId: cognitoUserId, authorName, latitude, longitude, image: imageUrl,
           emoji: emoji || '📍',
           createdAt: currentListing?.createdAt,
           expiryDate,
@@ -277,7 +281,7 @@ export default function CreateEditListingView({
       } else {
         const payload = {
           title, type, emoji: emoji || '📍', district: resolvedDistrict,
-          description, authorId: cognitoUserId, latitude, longitude, image: imageUrl,
+          description, authorId: cognitoUserId, authorName, latitude, longitude, image: imageUrl,
           expiryDate,
         };
 

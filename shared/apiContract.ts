@@ -20,6 +20,7 @@ export interface Listing {
   emoji?: string;
   description?: string;
   authorId: string; // user who made the listing
+  authorName?: string; // display name of the author at time of posting
   image?: string; // id or string linked to S3 item
   contact?: string;
   link?: string;
@@ -40,6 +41,7 @@ export interface CreateListingRequest {
   emoji?: string;
   description?: string;
   authorId: string; 
+  authorName?: string;
   image?: string;
   latitude: number;
   longitude: number;

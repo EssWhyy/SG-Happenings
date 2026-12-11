@@ -230,7 +230,7 @@ export const OneMapSingapore: React.FC<OneMapSingaporeProps> = ({
                           pointerEvents: 'none',
                         }}
                       >
-                        <MapNodeTooltip listing={listing} authorName="Local User" />
+                        <MapNodeTooltip listing={listing} authorName={listing.authorName?.trim() || 'Unknown user'} />
                       </div>
                     </div>
                   </OverlayView>

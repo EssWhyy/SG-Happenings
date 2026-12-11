@@ -192,6 +192,7 @@ app.post('/api/listings', async (req: Request, res: Response) => {
       emoji: body.emoji || "📍",
       description: body.description ?? "",
       authorId: body.authorId || "usr_anonymous",
+      authorName: typeof body.authorName === "string" ? body.authorName.trim().slice(0, 100) : undefined,
       image: body.image ?? "",
       latitude: body.latitude || 0,   
       longitude: body.longitude || 0,
