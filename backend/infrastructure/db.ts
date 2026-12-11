@@ -23,6 +23,7 @@ const client = new DynamoDBClient({});
 const docClient = DynamoDBDocumentClient.from(client);
 
 const TABLE_NAME = process.env.DYNAMODB_TABLE_NAME || "backend-listings-dev";
+const FEED_PK = "ALL_LISTINGS";
 
 export interface DynamoDBItem {
   PK: string;
@@ -139,6 +140,7 @@ export const Db = {
       PK: `LISTING#${updatedListing.id}`,
       SK: "METADATA",
       entityType: "LISTING",
+      feedPK: FEED_PK,
       ...updatedListing
     };
 
@@ -197,6 +199,7 @@ export const Db = {
       PK: `LISTING#${cleanListing.id}`,
       SK: "METADATA",
       entityType: "LISTING",
+      feedPK: FEED_PK,
       ...cleanListing
     };
 
@@ -263,6 +266,25 @@ export const Db = {
 
     const response = await docClient.send(command);
     return (response.Items || []) as unknown as Listing[];
+  },
+
+  // AP6: Global feed, listings created at/after `since` (ISO-8601), via FeedCreatedAtIndex GSI
+  getListingsCreatedSince: async (since: string): Promise<Listing[]> => {
+    const items: Listing[] = [];
+    let lastKey: Record<string, any> | undefined;
+    do {
+      const response = (await docClient.send(new QueryCommand({
+        TableName: TABLE_NAME,
+        IndexName: "FeedCreatedAtIndex",
+        KeyConditionExpression: "feedPK = :feed AND createdAt >= :since",
+        ExpressionAttributeValues: { ":feed": FEED_PK, ":since": since },
+        ScanIndexForward: false, // Newest First
+        ExclusiveStartKey: lastKey,
+      }))) as QueryCommandOutput;
+      items.push(...((response.Items || []) as unknown as Listing[]));
+      lastKey = response.LastEvaluatedKey;
+    } while (lastKey);
+    return items;
   },
 
   // Temporary helper for global feed endpoint until GSIs are built

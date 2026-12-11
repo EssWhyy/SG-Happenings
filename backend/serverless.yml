@@ -114,6 +114,10 @@ resources:
             AttributeType: S
           - AttributeName: type
             AttributeType: S
+          - AttributeName: feedPK
+            AttributeType: S
+          - AttributeName: createdAt
+            AttributeType: S
         KeySchema:
           - AttributeName: PK
             KeyType: HASH
@@ -130,5 +134,13 @@ resources:
             KeySchema:
               - AttributeName: type
                 KeyType: HASH
+            Projection:
+              ProjectionType: ALL
+          - IndexName: FeedCreatedAtIndex
+            KeySchema:
+              - AttributeName: feedPK
+                KeyType: HASH
+              - AttributeName: createdAt
+                KeyType: RANGE
             Projection:
               ProjectionType: ALL

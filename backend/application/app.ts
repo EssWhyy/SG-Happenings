@@ -139,7 +139,7 @@ app.get('/api/users/:userId/listings', async (req: Request, res: Response) => {
 // GET /api/listings - Collection endpoint supporting default fetch, search, and filtering via Query Params
 app.get('/api/listings', async (req: Request, res: Response) => {
   try {
-    const { district, type, q } = req.query;
+    const { district, type, q, since } = req.query;
 
     // Filter by Search Query
     if (q) {
@@ -156,6 +156,16 @@ app.get('/api/listings', async (req: Request, res: Response) => {
     // Filter by Type
     if (type) {
       const listings = await Db.getListingsByType(type as string);
+      return res.json(listings);
+    }
+
+    // Filter by creation time (uses FeedCreatedAtIndex GSI)
+    if (since) {
+      const sinceDate = new Date(since as string);
+      if (isNaN(sinceDate.getTime())) {
+        return res.status(400).json({ success: false, error: "Invalid 'since' datetime. Use ISO-8601, e.g. 2026-10-23T08:00:00+08:00" });
+      }
+      const listings = await Db.getListingsCreatedSince(sinceDate.toISOString());
       return res.json(listings);
     }
 
