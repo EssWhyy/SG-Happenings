@@ -1,4 +1,4 @@
-import { useEffect, useState, createContext, useContext, useCallback } from 'react';
+import { useEffect, useState, useRef, createContext, useContext, useCallback } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from 'react-oidc-context';
 import type { AuthProviderProps } from 'react-oidc-context';
@@ -31,7 +31,39 @@ interface Coordinates {
   lng: number;
 }
 
-const ViewportContext = createContext<{ isMobile: boolean }>({ isMobile: false });
+const LISTINGS_CACHE_KEY = 'sgh:listingsCache:v1';
+const LAST_SYNCED_KEY = 'sgh:lastSyncedAt:v1';
+
+function readListingCache(): { listings: Listing[]; lastSyncedAt: string } | null {
+  try {
+    const rawListings = localStorage.getItem(LISTINGS_CACHE_KEY);
+    const lastSyncedAt = localStorage.getItem(LAST_SYNCED_KEY);
+    if (!rawListings || !lastSyncedAt || isNaN(new Date(lastSyncedAt).getTime())) return null;
+    const parsed = JSON.parse(rawListings);
+    if (!Array.isArray(parsed)) return null;
+    return { listings: parsed as Listing[], lastSyncedAt };
+  } catch {
+    return null;
+  }
+}
+
+function writeListingCache(listings: Listing[]): void {
+  try {
+    localStorage.setItem(LISTINGS_CACHE_KEY, JSON.stringify(listings));
+  } catch (err) {
+    console.warn('[App] Could not write listings cache:', err);
+  }
+}
+
+function writeLastSyncedAt(iso: string): void {
+  try {
+    localStorage.setItem(LAST_SYNCED_KEY, iso);
+  } catch (err) {
+    console.warn('[App] Could not write lastSyncedAt:', err);
+  }
+}
+
+const ViewportContext =createContext<{ isMobile: boolean }>({ isMobile: false });
 export const useViewport = () => useContext(ViewportContext);
 
 function MainLayout() {
@@ -55,22 +87,78 @@ function MainLayout() {
 
   const [listings, setListings] = useState<Listing[]>([]);
 
+  // True while `listings` holds search results; those must never be written to the cache.
+  const isSearchResultRef = useRef(false);
+  // Guards the one-time startup sync (also prevents React StrictMode double-invoke from fetching twice).
+  const hasInitialSyncedRef = useRef(false);
+  // Persisting is blocked until the startup sync has hydrated state, so the initial [] never overwrites the cache.
+  const [isCacheReady, setIsCacheReady] = useState(false);
+
+  // Full fetch (used for first-ever load, clearing a search, and after deploy without a payload)
   const fetchListings = useCallback(async () => {
     try {
-      console.log('[App] Fetching initial listings from DynamoDB backend...');
+      console.log('[App] Fetching all listings from DynamoDB backend...');
+      const syncStartedAt = new Date().toISOString();
       const res = await fetch(`${backendUrl}/api/listings`);
       if (!res.ok) throw new Error('Failed to fetch listings');
       const data: Listing[] = await res.json();
       console.log(`[App] Successfully fetched ${data.length} listings from DynamoDB:`, data);
+      isSearchResultRef.current = false;
       setListings(data);
+      writeLastSyncedAt(syncStartedAt);
     } catch (err) {
       console.error('[App] Error fetching initial listings:', err);
     }
   }, [backendUrl]);
 
+  // Startup sync: runs exactly once per page load.
   useEffect(() => {
-    fetchListings();
-  }, [fetchListings]);
+    if (hasInitialSyncedRef.current) return;
+    hasInitialSyncedRef.current = true;
+
+    const cached = readListingCache();
+    if (!cached) {
+      // First ever load: fetch everything.
+      fetchListings().finally(() => setIsCacheReady(true));
+      return;
+    }
+
+    // Subsequent loads: render cached active listings immediately, then fetch only what's new.
+    const now = Date.now();
+    const cachedActive = cached.listings.filter((l) => {
+      const t = new Date(l.expiryDate).getTime();
+      return isNaN(t) || t > now;
+    });
+    setListings(cachedActive);
+    setIsCacheReady(true);
+
+    (async () => {
+      try {
+        const syncStartedAt = new Date().toISOString();
+        console.log(`[App] Incremental sync since ${cached.lastSyncedAt}`);
+        const res = await fetch(`${backendUrl}/api/listings?since=${encodeURIComponent(cached.lastSyncedAt)}`);
+        if (!res.ok) throw new Error('Failed to fetch new listings');
+        const fresh: Listing[] = await res.json();
+        console.log(`[App] Incremental sync returned ${fresh.length} listings`);
+        if (fresh.length > 0 && !isSearchResultRef.current) {
+          setListings((prev) => {
+            const byId = new Map(prev.map((l) => [l.id, l]));
+            fresh.forEach((l) => byId.set(l.id, l));
+            return Array.from(byId.values());
+          });
+        }
+        writeLastSyncedAt(syncStartedAt);
+      } catch (err) {
+        console.error('[App] Incremental sync failed, keeping cached listings:', err);
+      }
+    })();
+  }, [backendUrl, fetchListings]);
+
+  // Persist listings to localStorage. Local-only: no network calls and no state updates, so it cannot loop.
+  useEffect(() => {
+    if (!isCacheReady || isSearchResultRef.current) return;
+    writeListingCache(listings);
+  }, [listings, isCacheReady]);
 
   const handleSearch = useCallback(async (query: string) => {
     if (!query.trim()) {
@@ -85,6 +173,7 @@ function MainLayout() {
       
       const searchResults: Listing[] = await res.json();
       console.log(`[App] Received ${searchResults.length} search results from OpenSearch:`, searchResults);
+      isSearchResultRef.current = true;
       setListings(searchResults);
     } catch (err) {
       console.error('[App] Error executing OpenSearch query:', err);
