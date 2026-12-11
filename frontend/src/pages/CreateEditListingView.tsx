@@ -35,14 +35,42 @@ interface CreateEditListingViewProps {
   onOpenLogin?: () => void;
 }
 
-// Formats a Date as "YYYY-MM-DDTHH:mm" in local time, as required by <input type="datetime-local">
-const toLocalInputValue = (d: Date) => {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const MIN_LEAD_MS = 30 * 60 * 1000;
+const SGT_TIME_ZONE = 'Asia/Singapore';
+
+// Formats a Date as "YYYY-MM-DDTHH:mm" in Singapore Time (SGT, UTC+8)
+const toSgtInputValue = (d: Date): string => {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: SGT_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(d);
+
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? '00';
+
+  return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
 };
 
-// Default: one week from now
-const defaultDateTime = () => toLocalInputValue(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
+// Earliest allowed datetime: at least 30 minutes ahead of now (in SGT)
+const getMinSgtDateTime = (nowMs: number = Date.now()): string =>
+  toSgtInputValue(new Date(nowMs + MIN_LEAD_MS));
+
+// Parses a "YYYY-MM-DDTHH:mm" string strictly as SGT (+08:00)
+const parseSgtInputValue = (value: string): Date => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value.trim());
+  if (!match) return new Date(NaN);
+  const [, year, month, day, hour, minute] = match;
+  return new Date(`${year}-${month}-${day}T${hour}:${minute}:00+08:00`);
+};
+
+// Default: one week from now (in SGT)
+const defaultDateTime = (): string =>
+  toSgtInputValue(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
 
 export default function CreateEditListingView({
   backendUrl,
@@ -59,7 +87,8 @@ export default function CreateEditListingView({
   const [editingListingId, setEditingListingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [type, setType] = useState('Sale');
-  const [eventDateTime, setEventDateTime] = useState(defaultDateTime);
+  const [minDateTime, setMinDateTime] = useState<string>(getMinSgtDateTime);
+  const [eventDateTime, setEventDateTime] = useState<string>(defaultDateTime);
   const [district, setDistrict] = useState('');
   const [description, setDescription] = useState('');
   const [emoji, setEmoji] = useState('📍');
@@ -71,11 +100,19 @@ export default function CreateEditListingView({
 
   const auth = useAuth();
 
+  useEffect(() => {
+    const updateMin = () => setMinDateTime(getMinSgtDateTime());
+    updateMin();
+    const intervalId = window.setInterval(updateMin, 15_000);
+    return () => window.clearInterval(intervalId);
+  }, []);
+
   const clearForm = () => {
     setEditingListingId(null);
     setTitle('');
     setType('Sale');
     setEmoji('📍');
+    setMinDateTime(getMinSgtDateTime());
     setEventDateTime(defaultDateTime());
     setDescription('');
     setSelectedFile(null);
@@ -91,7 +128,7 @@ export default function CreateEditListingView({
       setType(selectedListing.type);
       setEmoji(selectedListing.emoji || '📍');
       setEventDateTime(
-        selectedListing.expiryDate ? toLocalInputValue(new Date(selectedListing.expiryDate)) : defaultDateTime()
+        selectedListing.expiryDate ? toSgtInputValue(new Date(selectedListing.expiryDate)) : defaultDateTime()
       );
       setDescription(selectedListing.description || '');
       setExistingImageUrl(selectedListing.image || '');
@@ -183,9 +220,13 @@ export default function CreateEditListingView({
       setErrorMessage('Please fill out both Title and Date & Time fields.');
       return;
     }
-    const parsedDate = new Date(eventDateTime);
+    const parsedDate = parseSgtInputValue(eventDateTime);
     if (isNaN(parsedDate.getTime())) {
       setErrorMessage('Please enter a valid Date & Time.');
+      return;
+    }
+    if (parsedDate.getTime() < Date.now() + MIN_LEAD_MS) {
+      setErrorMessage('Please select a Date & Time at least 30 minutes ahead of current SGT.');
       return;
     }
     const expiryDate = parsedDate.toISOString();
@@ -477,7 +518,10 @@ export default function CreateEditListingView({
           size="small"
           value={eventDateTime}
           onChange={(e) => setEventDateTime(e.target.value)}
-          slotProps={{ inputLabel: { shrink: true } }}
+          slotProps={{
+            inputLabel: { shrink: true },
+            htmlInput: { min: minDateTime },
+          }}
         />
 
         {/* Description */}
@@ -528,7 +572,7 @@ export default function CreateEditListingView({
             '&:hover': { bgcolor: '#1d4ed8' },
           }}
         >
-          {isSubmitting ? 'Saving...' : editingListingId ? 'Push Update Payload' : 'Deploy to Master DB'}
+          {isSubmitting ? 'Saving...' : editingListingId ? 'Edit Listing' : 'Create Listing'}
         </Button>
       </Box>
     </Box>
