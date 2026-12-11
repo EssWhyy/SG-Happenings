@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, createContext, useContext, useCallback } from 'react';
+import { useEffect, useState, useRef, useMemo, createContext, useContext, useCallback } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from 'react-oidc-context';
 import type { AuthProviderProps } from 'react-oidc-context';
@@ -33,6 +33,8 @@ interface Coordinates {
 
 const LISTINGS_CACHE_KEY = 'sgh:listingsCache:v1';
 const LAST_SYNCED_KEY = 'sgh:lastSyncedAt:v1';
+
+const isActiveListing = (l: Listing): boolean => !(Date.parse(l.expiryDate) <= Date.now());
 
 function readListingCache(): { listings: Listing[]; lastSyncedAt: string } | null {
   try {
@@ -124,11 +126,7 @@ function MainLayout() {
     }
 
     // Subsequent loads: render cached active listings immediately, then fetch only what's new.
-    const now = Date.now();
-    const cachedActive = cached.listings.filter((l) => {
-      const t = new Date(l.expiryDate).getTime();
-      return isNaN(t) || t > now;
-    });
+    const cachedActive = cached.listings.filter(isActiveListing);
     setListings(cachedActive);
     setIsCacheReady(true);
 
@@ -154,10 +152,14 @@ function MainLayout() {
     })();
   }, [backendUrl, fetchListings]);
 
+  // Listings that are not expired; used for everything rendered (map pins and sidebar cards).
+  // Recomputed whenever `listings` changes.
+  const activeListings = useMemo(() => listings.filter(isActiveListing), [listings]);
+
   // Persist listings to localStorage. Local-only: no network calls and no state updates, so it cannot loop.
   useEffect(() => {
     if (!isCacheReady || isSearchResultRef.current) return;
-    writeListingCache(listings);
+    writeListingCache(listings.filter(isActiveListing));
   }, [listings, isCacheReady]);
 
   const handleSearch = useCallback(async (query: string) => {
@@ -316,7 +318,7 @@ function MainLayout() {
                 
                 <div style={{ flex: 1, minWidth: 0, height: '100%', position: 'relative' }}>
                   <OneMapSingapore 
-                    listings={listings}
+                    listings={activeListings}
                     currentUserId={currentUserId}
                     onNodeAdded={handleNodeAddedOnMap} 
                     onNodeClick={handleMapNodeClick}
@@ -342,7 +344,7 @@ function MainLayout() {
                     <Dashboard 
                       view={dashboardView}
                       setView={setDashboardView}
-                      listings={listings}
+                      listings={activeListings}
                       setListings={setListings}
                       selectedListing={selectedListing}
                       onSelectListing={handleSelectListing}
