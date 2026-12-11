@@ -1,5 +1,5 @@
 // BookmarkDirectoryView.tsx
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Box,
   Typography,
@@ -9,7 +9,6 @@ import {
   MenuItem,
   Button,
   IconButton,
-  Divider,
   Stack,
   Tabs,
   Tab,
@@ -54,7 +53,8 @@ export default function BookmarkDirectoryView({
 }: BookmarkDirectoryViewProps) {
   const [activeTab, setActiveTab] = useState<'listings' | 'users'>('listings');
   const [users, setUsers] = useState<User[]>([]);
-  const [selectedDistrict, setSelectedDistrict] = useState<string>('All');
+  const [isAdmin, setIsAdmin] = useState<boolean>(false);
+  const [sortBy, setSortBy] = useState<'name' | 'expiryDate'>('name');
   const [selectedType, setSelectedType] = useState<string>('All');
   const [showOnlyMyListings, setShowOnlyMyListings] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -75,36 +75,48 @@ export default function BookmarkDirectoryView({
     }
   }, [backendUrl, setStatusMessage]);
 
-  const filterListings = useCallback(async () => {
-    try {
-      let endpoint = `${backendUrl}/api/listings`;
-      if (showOnlyMyListings && cognitoUserId) {
-        endpoint = `${backendUrl}/api/users/${cognitoUserId}/listings`;
-      } else if (selectedDistrict !== 'All') {
-        endpoint = `${backendUrl}/api/listings?district=${encodeURIComponent(selectedDistrict)}`;
-      } else if (selectedType !== 'All') {
-        endpoint = `${backendUrl}/api/listings?type=${encodeURIComponent(selectedType)}`;
-      }
-
-      const res = await fetch(endpoint);
-      if (!res.ok) throw new Error('Network response was not ok');
-      const data: Listing[] = await res.json();
-      setListings(data);
-      if (setStatusMessage) setStatusMessage('Listings synced successfully with AWS backend.');
-    } catch (err) {
-      console.error('[BookmarkView] Filter fetch error:', err);
-      setErrorMessage('Failed to pull updated listing scopes from AWS.');
-      if (setStatusMessage) setStatusMessage('Failed to pull updated listing scopes from AWS.');
+  // Look up the admin flag on the signed-in user's record (once per user, not on every render).
+  useEffect(() => {
+    if (!auth.isAuthenticated || !cognitoUserId) {
+      setIsAdmin(false);
+      return;
     }
-  }, [backendUrl, showOnlyMyListings, cognitoUserId, selectedDistrict, selectedType, setListings, setStatusMessage]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${backendUrl}/api/users/${cognitoUserId}`);
+        if (!res.ok) throw new Error('Failed to fetch current user');
+        const me: User = await res.json();
+        if (!cancelled) setIsAdmin(me.isAdmin === true);
+      } catch (err) {
+        console.error('[BookmarkView] Admin lookup error:', err);
+        if (!cancelled) setIsAdmin(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [backendUrl, cognitoUserId, auth.isAuthenticated]);
+
+  // Only admins can see the registry; fall back to listings otherwise.
+  useEffect(() => {
+    if (!isAdmin && activeTab === 'users') setActiveTab('listings');
+  }, [isAdmin, activeTab]);
 
   useEffect(() => {
-    if (activeTab === 'listings') {
-      filterListings();
-    } else {
-      fetchUsers();
-    }
-  }, [activeTab, filterListings, fetchUsers]);
+    if (activeTab === 'users' && isAdmin) fetchUsers();
+  }, [activeTab, isAdmin, fetchUsers]);
+
+  // Filtering and sorting happen client-side on the already-loaded listings (no API calls).
+  const visibleListings = useMemo(() => {
+    const filtered = listings.filter((l) => {
+      if (showOnlyMyListings) return l.authorId === cognitoUserId;
+      return selectedType === 'All' || l.type === selectedType;
+    });
+    return [...filtered].sort((a, b) =>
+      sortBy === 'name'
+        ? a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })
+        : Date.parse(a.expiryDate) - Date.parse(b.expiryDate)
+    );
+  }, [listings, showOnlyMyListings, cognitoUserId, selectedType, sortBy]);
 
   const handleDeleteListing = async (listingId: string, authorId: string) => {
     if (!confirm('Are you sure you want to delete this listing?')) return;
@@ -214,12 +226,14 @@ export default function BookmarkDirectoryView({
             iconPosition="start"
             label="Bookmarks & Listings"
           />
-          <Tab
-            value="users"
-            icon={<PersonOutlineIcon sx={{ fontSize: '1.2rem' }} />}
-            iconPosition="start"
-            label="User Registry"
-          />
+          {isAdmin && (
+            <Tab
+              value="users"
+              icon={<PersonOutlineIcon sx={{ fontSize: '1.2rem' }} />}
+              iconPosition="start"
+              label="User Registry"
+            />
+          )}
         </Tabs>
       </Box>
 
@@ -240,7 +254,7 @@ export default function BookmarkDirectoryView({
           </Alert>
         )}
 
-        {activeTab === 'listings' ? (
+        {activeTab === 'listings' || !isAdmin ? (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
             {/* Filter Scope Panel */}
             <Paper
@@ -265,38 +279,30 @@ export default function BookmarkDirectoryView({
                 sx={{ alignItems: { sm: 'center' } }}
               >
                 <FormControl fullWidth size="small" disabled={showOnlyMyListings}>
-                  <InputLabel id="district-filter-label">District Target</InputLabel>
-                  <Select
-                    labelId="district-filter-label"
-                    value={selectedDistrict}
-                    label="District Target"
-                    onChange={(e) => {
-                      setSelectedDistrict(e.target.value);
-                      setSelectedType('All');
-                    }}
-                  >
-                    <MenuItem value="All">All Regions</MenuItem>
-                    <MenuItem value="Central">Central</MenuItem>
-                    <MenuItem value="East">East</MenuItem>
-                    <MenuItem value="North">North</MenuItem>
-                  </Select>
-                </FormControl>
-
-                <FormControl fullWidth size="small" disabled={showOnlyMyListings}>
-                  <InputLabel id="type-filter-label">Classification</InputLabel>
+                  <InputLabel id="type-filter-label">Type</InputLabel>
                   <Select
                     labelId="type-filter-label"
                     value={selectedType}
-                    label="Classification"
-                    onChange={(e) => {
-                      setSelectedType(e.target.value);
-                      setSelectedDistrict('All');
-                    }}
+                    label="Type"
+                    onChange={(e) => setSelectedType(e.target.value)}
                   >
-                    <MenuItem value="All">All Operations</MenuItem>
-                    <MenuItem value="Sale">Sale</MenuItem>
+                    <MenuItem value="All">All Types</MenuItem>
+                    <MenuItem value="Hangout">Hangout</MenuItem>
                     <MenuItem value="Event">Event</MenuItem>
-                    <MenuItem value="Wanted">Wanted</MenuItem>
+                    <MenuItem value="Cause">Cause</MenuItem>
+                  </Select>
+                </FormControl>
+
+                <FormControl fullWidth size="small">
+                  <InputLabel id="sort-label">Sort by</InputLabel>
+                  <Select
+                    labelId="sort-label"
+                    value={sortBy}
+                    label="Sort by"
+                    onChange={(e) => setSortBy(e.target.value as 'name' | 'expiryDate')}
+                  >
+                    <MenuItem value="name">Name (A–Z)</MenuItem>
+                    <MenuItem value="expiryDate">Expiry date (soonest first)</MenuItem>
                   </Select>
                 </FormControl>
               </Stack>
@@ -308,7 +314,6 @@ export default function BookmarkDirectoryView({
                     checked={showOnlyMyListings}
                     onChange={(e) => {
                       setShowOnlyMyListings(e.target.checked);
-                      setSelectedDistrict('All');
                       setSelectedType('All');
                     }}
                     sx={{ color: '#94a3b8', '&.Mui-checked': { color: '#2563eb' } }}
@@ -325,11 +330,11 @@ export default function BookmarkDirectoryView({
 
             {/* Listings Section Header */}
             <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#0f172a' }}>
-              Listings ({listings.length} entries)
+              Listings ({visibleListings.length} entries)
             </Typography>
 
             {/* Listings List */}
-            {listings.length === 0 ? (
+            {visibleListings.length === 0 ? (
               <Box
                 sx={{
                   py: 6,
@@ -345,7 +350,7 @@ export default function BookmarkDirectoryView({
               </Box>
             ) : (
               <Stack spacing={2}>
-                {listings.map((item) => {
+                {visibleListings.map((item) => {
                   const isOwner = item.authorId === cognitoUserId;
                   return (
                     <Card
@@ -422,15 +427,6 @@ export default function BookmarkDirectoryView({
                           </Typography>
                         )}
 
-                        <Typography variant="caption" sx={{ display: 'block', mt: 1.5, color: '#334155', fontWeight: 600 }}>
-                          Contact: {item.contact}
-                        </Typography>
-
-                        <Divider sx={{ my: 1.25 }} />
-
-                        <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block' }}>
-                          ID: {item.id} • Author: {item.authorId}
-                        </Typography>
                       </CardContent>
                     </Card>
                   );
