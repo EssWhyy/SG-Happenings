@@ -246,7 +246,19 @@ export default function CreateEditListingView({
       // Use the already-detected district, or resolve it now if detection hasn't finished yet
       // Display name from the SSO profile (e.g. Google); keep the stored name when editing if the profile has none
       const profile = auth.user?.profile;
-      const authorName = (profile?.name || profile?.given_name || profile?.email || currentListing?.authorName || '').trim() || undefined;
+      const claims = (profile ?? {}) as Record<string, unknown>;
+      const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+      const fullName = [str(claims.given_name), str(claims.family_name)].filter(Boolean).join(' ');
+      // Name-like claims first (Google gives `name`; native Cognito users often only have a username); email is the last resort
+      const authorName =
+        str(claims.name) ||
+        fullName ||
+        str(claims.preferred_username) ||
+        str(claims['cognito:username']) ||
+        str(claims.nickname) ||
+        str(claims.email) ||
+        str(currentListing?.authorName) ||
+        undefined;
 
       const resolvedDistrict = district || (await getNearestDistrict(latitude, longitude));
 
