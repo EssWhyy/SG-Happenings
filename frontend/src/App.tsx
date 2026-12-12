@@ -207,6 +207,13 @@ function MainLayout() {
     try {
       console.log(`[App] Fetching listing details for ID: ${listingId}`);
       const res = await fetch(`${backendUrl}/api/listings/${listingId}`);
+      if (res.status === 404) {
+        // Stale entry (e.g. deleted elsewhere but still in the local cache): drop it so the ghost node disappears
+        setListings((prev) => prev.filter((l) => l.id !== listingId));
+        setSelectedListing((prev) => (prev?.id === listingId ? null : prev));
+        alert('This listing no longer exists and has been removed from the map.');
+        return;
+      }
       if (!res.ok) throw new Error('Failed to fetch listing data from backend');
       
       const data: Listing = await res.json();

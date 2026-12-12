@@ -35,6 +35,7 @@ interface CreateEditListingViewProps {
   onOpenLogin?: () => void;
 }
 
+const MAX_ACTIVE_LISTINGS = 3;
 const MIN_LEAD_MS = 30 * 60 * 1000;
 const SGT_TIME_ZONE = 'Asia/Singapore';
 
@@ -233,6 +234,18 @@ export default function CreateEditListingView({
     if (!editingListingId && !pendingCoords) {
       setErrorMessage('Please select a location on the map before creating a listing.');
       return;
+    }
+
+    // Limit each user to MAX_ACTIVE_LISTINGS active listings (editing an existing one doesn't add to the count)
+    if (!editingListingId) {
+      const now = Date.now();
+      const activeCount = listings.filter(
+        (item) => item.authorId === cognitoUserId && Date.parse(item.expiryDate) > now
+      ).length;
+      if (activeCount >= MAX_ACTIVE_LISTINGS) {
+        setErrorMessage(`You can only have ${MAX_ACTIVE_LISTINGS} active listings at a time. Delete one or wait for one to expire.`);
+        return;
+      }
     }
 
     setIsSubmitting(true);
@@ -506,6 +519,7 @@ export default function CreateEditListingView({
             <InputLabel id="type-select-label">Type</InputLabel>
             <Select
               labelId="type-select-label"
+              required
               value={type}
               label="Type"
               onChange={(e) => setType(e.target.value)}
@@ -544,7 +558,7 @@ export default function CreateEditListingView({
         <TextField
           label="Description"
           multiline
-          rows={25}
+          rows={12}
           fullWidth
           size="small"
           placeholder="Talk about your event or hangout! Give a clear overview and include details if needed!"
