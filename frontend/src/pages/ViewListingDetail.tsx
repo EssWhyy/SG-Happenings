@@ -16,6 +16,7 @@ import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubble';
 import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
 import BookmarkIcon from '@mui/icons-material/Bookmark';
+import DirectionsIcon from '@mui/icons-material/Directions';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import ImageNotSupportedOutlinedIcon from '@mui/icons-material/ImageNotSupportedOutlined';
 
@@ -243,6 +244,21 @@ export default function ViewListingDetail({
           </Button>
         )}
       </Box>
+
+      {!isAuthor && (
+        <Button
+          fullWidth
+          variant="outlined"
+          startIcon={<DirectionsIcon />}
+          component="a"
+          href={`https://www.google.com/maps/dir/?api=1&destination=${selectedListing.latitude},${selectedListing.longitude}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          sx={{ textTransform: 'none', py: 1 }}
+        >
+          How to get there
+        </Button>
+      )}
 
       <Paper
         variant="outlined"
