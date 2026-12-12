@@ -14,8 +14,6 @@ import {
   Tab,
   Paper,
   Chip,
-  FormControlLabel,
-  Checkbox,
   Card,
   CardContent,
   CardMedia,
@@ -24,6 +22,7 @@ import {
 
 import DeleteOutlineIcon from '@mui/icons-material/Delete';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
 import PersonOutlineIcon from '@mui/icons-material/Person';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 
@@ -35,6 +34,7 @@ interface BookmarkDirectoryViewProps {
   cognitoUserId: string;
   listings: Listing[];
   setListings: React.Dispatch<React.SetStateAction<Listing[]>>;
+  bookmarks: string[];
   onSelectListing?: (listing: Listing) => void;
   onEditListing?: (listing: Listing) => void;
   setStatusMessage?: (msg: string) => void;
@@ -46,17 +46,17 @@ export default function BookmarkDirectoryView({
   cognitoUserId,
   listings,
   setListings,
+  bookmarks,
   onSelectListing,
   onEditListing,
   setStatusMessage,
   onOpenLogin
 }: BookmarkDirectoryViewProps) {
-  const [activeTab, setActiveTab] = useState<'listings' | 'users'>('listings');
+  const [activeTab, setActiveTab] = useState<'mine' | 'bookmarked' | 'users'>('mine');
   const [users, setUsers] = useState<User[]>([]);
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<'name' | 'expiryDate'>('name');
   const [selectedType, setSelectedType] = useState<string>('All');
-  const [showOnlyMyListings, setShowOnlyMyListings] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const auth = useAuth();
@@ -96,9 +96,9 @@ export default function BookmarkDirectoryView({
     return () => { cancelled = true; };
   }, [backendUrl, cognitoUserId, auth.isAuthenticated]);
 
-  // Only admins can see the registry; fall back to listings otherwise.
+  // Only admins can see the registry; fall back to own listings otherwise.
   useEffect(() => {
-    if (!isAdmin && activeTab === 'users') setActiveTab('listings');
+    if (!isAdmin && activeTab === 'users') setActiveTab('mine');
   }, [isAdmin, activeTab]);
 
   useEffect(() => {
@@ -107,16 +107,20 @@ export default function BookmarkDirectoryView({
 
   // Filtering and sorting happen client-side on the already-loaded listings (no API calls).
   const visibleListings = useMemo(() => {
+    const bookmarkSet = new Set(bookmarks);
     const filtered = listings.filter((l) => {
-      if (showOnlyMyListings) return l.authorId === cognitoUserId;
-      return selectedType === 'All' || l.type === selectedType;
+      const inTab =
+        activeTab === 'mine'
+          ? l.authorId === cognitoUserId
+          : l.authorId !== cognitoUserId && bookmarkSet.has(l.id);
+      return inTab && (selectedType === 'All' || l.type === selectedType);
     });
     return [...filtered].sort((a, b) =>
       sortBy === 'name'
         ? a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })
         : Date.parse(a.expiryDate) - Date.parse(b.expiryDate)
     );
-  }, [listings, showOnlyMyListings, cognitoUserId, selectedType, sortBy]);
+  }, [listings, bookmarks, activeTab, cognitoUserId, selectedType, sortBy]);
 
   const handleDeleteListing = async (listingId: string, authorId: string) => {
     if (!confirm('Are you sure you want to delete this listing?')) return;
@@ -221,10 +225,16 @@ export default function BookmarkDirectoryView({
           }}
         >
           <Tab
-            value="listings"
+            value="mine"
             icon={<Inventory2OutlinedIcon sx={{ fontSize: '1.2rem' }} />}
             iconPosition="start"
-            label="Bookmarks & Listings"
+            label="My Listings"
+          />
+          <Tab
+            value="bookmarked"
+            icon={<BookmarkBorderIcon sx={{ fontSize: '1.2rem' }} />}
+            iconPosition="start"
+            label="Bookmarked"
           />
           {isAdmin && (
             <Tab
@@ -254,7 +264,7 @@ export default function BookmarkDirectoryView({
           </Alert>
         )}
 
-        {activeTab === 'listings' || !isAdmin ? (
+        {activeTab !== 'users' || !isAdmin ? (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
             {/* Filter Scope Panel */}
             <Paper
@@ -278,7 +288,7 @@ export default function BookmarkDirectoryView({
                 spacing={1.5}
                 sx={{ alignItems: { sm: 'center' } }}
               >
-                <FormControl fullWidth size="small" disabled={showOnlyMyListings}>
+                <FormControl fullWidth size="small">
                   <InputLabel id="type-filter-label">Type</InputLabel>
                   <Select
                     labelId="type-filter-label"
@@ -307,30 +317,11 @@ export default function BookmarkDirectoryView({
                 </FormControl>
               </Stack>
 
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    size="small"
-                    checked={showOnlyMyListings}
-                    onChange={(e) => {
-                      setShowOnlyMyListings(e.target.checked);
-                      setSelectedType('All');
-                    }}
-                    sx={{ color: '#94a3b8', '&.Mui-checked': { color: '#2563eb' } }}
-                  />
-                }
-                label={
-                  <Typography variant="body2" sx={{ color: '#334155', fontWeight: 500 }}>
-                    Show only my items
-                  </Typography>
-                }
-                sx={{ m: 0 }}
-              />
             </Paper>
 
             {/* Listings Section Header */}
             <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#0f172a' }}>
-              Listings ({visibleListings.length} entries)
+              {activeTab === 'mine' ? 'My Listings' : 'Bookmarked Listings'} ({visibleListings.length} entries)
             </Typography>
 
             {/* Listings List */}
@@ -345,7 +336,9 @@ export default function BookmarkDirectoryView({
                 }}
               >
                 <Typography variant="body2" sx={{ color: '#64748b' }}>
-                  No listings match the current filters.
+                  {activeTab === 'mine'
+                    ? 'You have no listings matching the current filters.'
+                    : 'No bookmarked listings match the current filters.'}
                 </Typography>
               </Box>
             ) : (
@@ -411,13 +404,15 @@ export default function BookmarkDirectoryView({
                                 <EditOutlinedIcon fontSize="small" />
                               </IconButton>
                             )}
-                            <IconButton
-                              size="small"
-                              onClick={() => handleDeleteListing(item.id, item.authorId)}
-                              sx={{ color: '#64748b', '&:hover': { color: '#ef4444', bgcolor: '#fef2f2' } }}
-                            >
-                              <DeleteOutlineIcon fontSize="small" />
-                            </IconButton>
+                            {isOwner && (
+                              <IconButton
+                                size="small"
+                                onClick={() => handleDeleteListing(item.id, item.authorId)}
+                                sx={{ color: '#64748b', '&:hover': { color: '#ef4444', bgcolor: '#fef2f2' } }}
+                              >
+                                <DeleteOutlineIcon fontSize="small" />
+                              </IconButton>
+                            )}
                           </Box>
                         </Box>
 

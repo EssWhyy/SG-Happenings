@@ -15,6 +15,7 @@ import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubble';
 import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
+import BookmarkIcon from '@mui/icons-material/Bookmark';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import ImageNotSupportedOutlinedIcon from '@mui/icons-material/ImageNotSupportedOutlined';
 
@@ -27,6 +28,7 @@ interface ViewListingDetailProps {
   onEditListing?: (listing: Listing) => void;
   onClose?: () => void;
   onChat?: (listing: Listing) => void;
+  isBookmarked?: boolean;
   onBookmark?: (listing: Listing) => void;
   onReport?: (listing: Listing) => void;
   onDelete?: (listing: Listing) => void;
@@ -39,6 +41,7 @@ export default function ViewListingDetail({
   onEditListing,
   onClose,
   onChat,
+  isBookmarked = false,
   onBookmark,
   onReport,
   onDelete,
@@ -87,38 +90,6 @@ export default function ViewListingDetail({
           <CloseIcon />
         </IconButton>
 
-        {isAuthor && (
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              justifyContent: 'flex-end',
-              gap: 0.75,
-              minWidth: 0,
-              flexShrink: 0,
-            }}
-          >
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<EditIcon />}
-              onClick={() => onEditListing && onEditListing(selectedListing)}
-              sx={{ textTransform: 'none', minWidth: 'auto', whiteSpace: 'nowrap' }}
-            >
-              Edit
-            </Button>
-            <IconButton
-              onClick={() => onDelete && onDelete(selectedListing)}
-              aria-label="delete listing"
-              size="small"
-              color="error"
-              sx={{ flexShrink: 0 }}
-            >
-              <DeleteIcon />
-            </IconButton>
-          </Box>
-        )}
       </Box>
 
       <Box
@@ -226,7 +197,7 @@ export default function ViewListingDetail({
         </Typography>
       </Box>
 
-      <Box sx={{ display: 'flex', flexDirection: 'row', gap: 2, mt: 0.5 }}>
+      <Box sx={{ display: 'flex', flexDirection: 'row', gap: 1.5, mt: 0.5 }}>
         <Button
           fullWidth
           variant="outlined"
@@ -238,15 +209,39 @@ export default function ViewListingDetail({
         >
           {isAuthor ? 'View Chats' : 'Chat'}
         </Button>
-        <Button
-          fullWidth
-          variant="outlined"
-          startIcon={<BookmarkBorderIcon />}
-          onClick={() => onBookmark && onBookmark(selectedListing)}
-          sx={{ textTransform: 'none', py: 1 }}
-        >
-          Bookmark
-        </Button>
+        {isAuthor ? (
+          <>
+            <Button
+              fullWidth
+              variant="outlined"
+              startIcon={<EditIcon />}
+              onClick={() => onEditListing && onEditListing(selectedListing)}
+              sx={{ textTransform: 'none', py: 1 }}
+            >
+              Edit
+            </Button>
+            <Button
+              fullWidth
+              variant="outlined"
+              color="error"
+              startIcon={<DeleteIcon />}
+              onClick={() => onDelete && onDelete(selectedListing)}
+              sx={{ textTransform: 'none', py: 1 }}
+            >
+              Delete
+            </Button>
+          </>
+        ) : (
+          <Button
+            fullWidth
+            variant={isBookmarked ? 'contained' : 'outlined'}
+            startIcon={isBookmarked ? <BookmarkIcon /> : <BookmarkBorderIcon />}
+            onClick={() => onBookmark && onBookmark(selectedListing)}
+            sx={{ textTransform: 'none', py: 1 }}
+          >
+            {isBookmarked ? 'Bookmarked' : 'Bookmark'}
+          </Button>
+        )}
       </Box>
 
       <Paper
