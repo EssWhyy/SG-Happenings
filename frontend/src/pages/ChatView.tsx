@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Box, Typography, IconButton, TextField, Button, Paper } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import SendIcon from '@mui/icons-material/Send';
@@ -23,7 +23,7 @@ interface Message {
   created_at: string;
 }
 
-export default function ChatView({ listing, currentUserId, currentUserEmail, recipientId: propRecipientId, onBack }: ChatViewProps) {
+export default function ChatView({ listing, currentUserId, recipientId: propRecipientId, onBack }: ChatViewProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
