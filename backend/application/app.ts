@@ -136,16 +136,10 @@ app.get('/api/users/:userId/listings', async (req: Request, res: Response) => {
    LISTING ROUTES
    ========================================================================== */
 
-// GET /api/listings - Collection endpoint supporting default fetch, search, and filtering via Query Params
+// GET /api/listings - Collection endpoint supporting default fetch and filtering via Query Params
 app.get('/api/listings', async (req: Request, res: Response) => {
   try {
-    const { district, type, q, since } = req.query;
-
-    // Filter by Search Query
-    if (q) {
-      const listings = await Db.searchListings(q as string);
-      return res.json(listings);
-    }
+    const { district, type, since } = req.query;
 
     // Filter by District
     if (district) {

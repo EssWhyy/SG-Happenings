@@ -10,7 +10,6 @@ provider:
     DYNAMODB_TABLE_NAME: ${self:service}-listings-${sls:stage}
     S3_BUCKET_NAME: sg-happenings-s3
     CLOUDFRONT_URL: https://d2yx0dms1vpwng.cloudfront.net
-    OPENSEARCH_ENDPOINT: ${env:OPENSEARCH_ENDPOINT}
   
   # lambda Communication Permissions
   iam:
@@ -37,14 +36,6 @@ provider:
             - dynamodb:ListStreams
           Resource:
             - Fn::GetAtt: [ ListingsTable, StreamArn ]
-        # OpenSearch
-        - Effect: Allow
-          Action:
-            - es:ESHttpGet
-            - es:ESHttpPost
-            - es:ESHttpPut
-            - es:ESHttpDelete
-          Resource: "*"
         - Effect: Allow
           Action:
             - s3:PutObject
@@ -71,21 +62,6 @@ functions:
       - httpApi:
           path: '/'
           method: ANY
-
-  streamHandler:
-    handler: streamHandler.handler
-    events:
-      - stream:
-          type: dynamodb
-          arn:
-            Fn::GetAtt: [ ListingsTable, StreamArn ]
-          batchSize: 100
-          startingPosition: LATEST
-          filterPatterns:
-            - dynamodb:
-                Keys:
-                  SK:
-                    S: ["METADATA"]
 
 plugins:
   - serverless-offline

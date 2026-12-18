@@ -87,8 +87,6 @@ function MainLayout() {
 
   const [listings, setListings] = useState<Listing[]>([]);
 
-  // True while `listings` holds search results; those must never be written to the cache.
-  const isSearchResultRef = useRef(false);
   // Guards the one-time startup sync (also prevents React StrictMode double-invoke from fetching twice).
   const hasInitialSyncedRef = useRef(false);
   // Persisting is blocked until the startup sync has hydrated state, so the initial [] never overwrites the cache.
@@ -103,7 +101,6 @@ function MainLayout() {
       if (!res.ok) throw new Error('Failed to fetch listings');
       const data: Listing[] = await res.json();
       console.log(`[App] Successfully fetched ${data.length} listings from DynamoDB:`, data);
-      isSearchResultRef.current = false;
       setListings(data);
       writeLastSyncedAt(syncStartedAt);
     } catch (err) {
@@ -136,7 +133,7 @@ function MainLayout() {
         if (!res.ok) throw new Error('Failed to fetch new listings');
         const fresh: Listing[] = await res.json();
         console.log(`[App] Incremental sync returned ${fresh.length} listings`);
-        if (fresh.length > 0 && !isSearchResultRef.current) {
+        if (fresh.length > 0) {
           setListings((prev) => {
             const byId = new Map(prev.map((l) => [l.id, l]));
             fresh.forEach((l) => byId.set(l.id, l));
@@ -156,29 +153,31 @@ function MainLayout() {
 
   // Persist listings to localStorage. Local-only: no network calls and no state updates, so it cannot loop.
   useEffect(() => {
-    if (!isCacheReady || isSearchResultRef.current) return;
+    if (!isCacheReady) return;
     writeListingCache(listings.filter(isActiveListing));
   }, [listings, isCacheReady]);
 
-  const handleSearch = useCallback(async (query: string) => {
-    if (!query.trim()) {
-      fetchListings();
-      return;
-    }
+  // Frontend-only keyword search. `searchQuery` is already debounced by the Header.
+  const [searchQuery, setSearchQuery] = useState('');
 
-    try {
-      console.log(`[App] Searching OpenSearch endpoint for: "${query}"`);
-      const res = await fetch(`${backendUrl}/api/listings?q=${encodeURIComponent(query)}`);
-      if (!res.ok) throw new Error('Search request failed');
-      
-      const searchResults: Listing[] = await res.json();
-      console.log(`[App] Received ${searchResults.length} search results from OpenSearch:`, searchResults);
-      isSearchResultRef.current = true;
-      setListings(searchResults);
-    } catch (err) {
-      console.error('[App] Error executing OpenSearch query:', err);
-    }
-  }, [backendUrl, fetchListings]);
+  // Lowercased title+description is computed once per listings change, not on every keystroke.
+  const searchIndex = useMemo(
+    () =>
+      activeListings.map((l) => ({
+        listing: l,
+        haystack: `${l.title ?? ''} ${l.description ?? ''}`.toLowerCase(),
+      })),
+    [activeListings]
+  );
+
+  // Every whitespace-separated term must appear in the title or description. Null means "no active search".
+  const searchResults = useMemo<Listing[] | null>(() => {
+    const terms = searchQuery.toLowerCase().split(/\s+/).filter(Boolean);
+    if (terms.length === 0) return null;
+    return searchIndex
+      .filter(({ haystack }) => terms.every((t) => haystack.includes(t)))
+      .map(({ listing }) => listing);
+  }, [searchQuery, searchIndex]);
 
   const handleOpenBookmarks = () => {
     setSelectedListing(null);
@@ -315,7 +314,9 @@ function MainLayout() {
               <Header 
                 onBookmarkClick={handleOpenBookmarks}
                 onProfileClick={handleToggleProfile}
-                onSearch={handleSearch}
+                onSearch={setSearchQuery}
+                searchResults={searchResults}
+                onSelectSearchResult={(l) => handleMapNodeClick(l.id)}
                 userAvatarUrl={avatarUrl}
               />
 
@@ -323,7 +324,7 @@ function MainLayout() {
                 
                 <div style={{ flex: 1, minWidth: 0, height: '100%', position: 'relative' }}>
                   <OneMapSingapore 
-                    listings={activeListings}
+                    listings={searchResults ?? activeListings}
                     currentUserId={currentUserId}
                     onNodeAdded={handleNodeAddedOnMap} 
                     onNodeClick={handleMapNodeClick}
