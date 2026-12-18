@@ -10,7 +10,7 @@ import PersonIcon from '@mui/icons-material/Person';
 import MapControls from '../components/MapControls';
 import type { OverlayConfig } from '../components/MapControls';
 import { MrtOverlay } from '../components/overlays/MrtOverlay';
-import { MapNodeIcon, MapNodeTooltip } from '../components/MapNode';
+import { MapNodeIcon, MapNodeTooltip, MAP_NODE_SIZE } from '../components/MapNode';
 import type { Listing } from '../../../shared/apiContract';
 import HawkerCentresOverlay from '../components/overlays/HawkerCentresOverlay';
 import SportsFacilitiesOverlay from '../components/overlays/SportsFacilitiesOverlay';
@@ -65,10 +65,7 @@ export const OneMapSingapore: React.FC<OneMapSingaporeProps> = ({
   });
 
   const nodeOffset = useCallback(
-    (width: number, height: number) => ({
-      x: -(width / 2),
-      y: -(height / 2),
-    }),
+    () => ({ x: 0, y: 0 }),
     []
   );
 
@@ -188,8 +185,12 @@ export const OneMapSingapore: React.FC<OneMapSingaporeProps> = ({
                 >
                   <div
                     style={{
-                      width: '40px',
-                      height: '40px',
+                      position: 'absolute',
+                      left: 0,
+                      top: 0,
+                      transform: 'translate(-50%, -50%)',
+                      width: `${MAP_NODE_SIZE}px`,
+                      height: `${MAP_NODE_SIZE}px`,
                       borderRadius: '50%',
                       cursor: 'pointer',
                       display: 'flex',
@@ -225,7 +226,7 @@ export const OneMapSingapore: React.FC<OneMapSingaporeProps> = ({
                         style={{
                           position: 'absolute',
                           left: 0,
-                          bottom: 28,
+                          bottom: MAP_NODE_SIZE / 2 + 8,
                           transform: 'translateX(-50%)',
                           pointerEvents: 'none',
                         }}
@@ -246,7 +247,19 @@ export const OneMapSingapore: React.FC<OneMapSingaporeProps> = ({
               mapPaneName={OverlayView.OVERLAY_MOUSE_TARGET}
               getPixelPositionOffset={nodeOffset}
             >
-              <div style={{ width: '40px', height: '40px', borderRadius: '50%', cursor: 'pointer', opacity: 0.8 }}>
+              <div
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: 0,
+                  transform: 'translate(-50%, -50%)',
+                  width: `${MAP_NODE_SIZE}px`,
+                  height: `${MAP_NODE_SIZE}px`,
+                  borderRadius: '50%',
+                  cursor: 'pointer',
+                  opacity: 0.8,
+                }}
+              >
                 <MapNodeIcon emoji="📍" type="Default" />
               </div>
             </OverlayView>

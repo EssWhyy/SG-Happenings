@@ -13,6 +13,8 @@ export interface MapNodeProps {
 }
 
 
+export const MAP_NODE_SIZE = 50;
+
 const TYPE_COLORS: Record<string, string> = {
   Sale: '#23cc93',
   Event: '#8aade5',
@@ -31,16 +33,16 @@ export const MapNodeIcon: React.FC<{ emoji?: string; type?: string; isOwner?: bo
   return (
     <div
       style={{
-        width: '40px',
-        height: '40px',
+        width: `${MAP_NODE_SIZE}px`,
+        height: `${MAP_NODE_SIZE}px`,
         backgroundColor,
         borderRadius: '50%',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        fontSize: '20px',
+        fontSize: `${MAP_NODE_SIZE / 2}px`,
         boxShadow: '0 2px 5px rgba(0,0,0,0.3)',
-        border: isOwner ? '3px solid #16a34a' : '2px solid #ffffff',
+        border: isOwner ? '5px solid #16a34a' : '3px solid #ffffff',
         boxSizing: 'border-box',
       }}
     >
